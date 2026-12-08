@@ -1360,15 +1360,17 @@ def process(dataset, input_uri, output_uri):
     msg.init()
     msg.process_message()  # processing-ipst
 
-    if utils.get_environment() == "dev":
+    environment = utils.get_environment()
+    if environment in ("dev", "test"):
         key = f"control/{dataset}/causeerror"
+        bucket = f"calcloud-processing-{environment}"
         try:
-            boto3.client("s3").head_object(Bucket="calcloud-processing-dev", Key=key)
+            boto3.client("s3").head_object(Bucket=bucket, Key=key)
         except ClientError as exc:
             if exc.response["Error"]["Code"] != "404":
                 raise
         else:
-            raise RuntimeError(f"Simulated processing error: s3://calcloud-processing-dev/{key} exists")
+            raise RuntimeError(f"Simulated processing error: s3://{bucket}/{key} exists")
 
     manager = get_manager(dataset, input_uri, output_uri)
     manager.main()

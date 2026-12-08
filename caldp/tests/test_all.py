@@ -1126,21 +1126,22 @@ def forced_error_process(tmp_path, monkeypatch):
     return client, s3, manager
 
 
-def test_forced_error_marker_stops_processing(monkeypatch, forced_error_process):
-    monkeypatch.setenv("AWS_BATCH_JQ_NAME", "calcloud-hst-queue-02g-dev")
+@pytest.mark.parametrize("env", ["dev", "test"])
+def test_forced_error_marker_stops_processing(monkeypatch, forced_error_process, env):
+    monkeypatch.setenv("AWS_BATCH_JQ_NAME", f"calcloud-hst-queue-02g-{env}")
     client, s3, manager = forced_error_process
 
     with pytest.raises(RuntimeError, match="control/j8cb010b0/causeerror"):
         process.process("j8cb010b0", "file:inputs", "file:outputs")
 
     client.assert_called_once_with("s3")
-    s3.head_object.assert_called_once_with(Bucket="calcloud-processing-dev", Key="control/j8cb010b0/causeerror")
+    s3.head_object.assert_called_once_with(Bucket=f"calcloud-processing-{env}", Key="control/j8cb010b0/causeerror")
     manager.main.assert_not_called()
     assert process.get_manager.call_count == 0
 
 
-@pytest.mark.parametrize("queue", ["calcloud-hst-queue-02g-test", "calcloud-hst-queue-02g-ops", None])
-def test_forced_error_marker_only_checked_in_dev(monkeypatch, forced_error_process, queue):
+@pytest.mark.parametrize("queue", ["calcloud-hst-queue-02g-ops", None])
+def test_forced_error_marker_only_checked_in_dev_and_test(monkeypatch, forced_error_process, queue):
     if queue is None:
         monkeypatch.delenv("AWS_BATCH_JQ_NAME", raising=False)
     else:
